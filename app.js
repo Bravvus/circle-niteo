@@ -98,11 +98,11 @@ function renderLogin() {
     <div class="card">
       <form id="f1">
         <div class="field"><label for="email">La tua email</label><input id="email" type="email" autocomplete="email" inputmode="email" required placeholder="nome@esempio.it"></div>
-        <button class="btn primary full" id="b1">Ricevi il codice</button>
+        <button class="btn primary full" id="b1">Entra con la tua email</button>
       </form>
       <form id="f2" class="hidden">
         <p class="muted" id="sentTo"></p>
-        <div class="field"><label for="otp">Codice ricevuto via email</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></div>
+        <div class="field"><label for="otp">Codice (solo se nell'email c'è un codice)</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></div>
         <button class="btn primary full" id="b2">Entra</button>
         <button type="button" class="btn ghost full" id="again" style="margin-top:10px">Cambia email</button>
       </form>
@@ -121,7 +121,7 @@ function renderLogin() {
     try {
       await S.api.sendCode(email);
       $("#f1").classList.add("hidden"); $("#f2").classList.remove("hidden");
-      $("#sentTo").textContent = DEMO ? "Demo: scrivi un numero qualsiasi." : `Ti abbiamo mandato un codice a ${email}. Controlla anche lo spam.`;
+      $("#sentTo").textContent = DEMO ? "Demo: scrivi un numero qualsiasi." : `Ti abbiamo mandato un'email a ${email}: aprila da questo telefono e tocca il link per entrare. Controlla anche lo spam.`;
       $("#otp").focus();
     } catch (e) { $("#err").textContent = errMsg(e); }
     $("#b1").disabled = false;
