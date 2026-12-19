@@ -23,6 +23,18 @@ async function supabaseApi() {
       ok(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } }));
     },
     async verifyCode(email, token) { ok(await sb.auth.verifyOtp({ email, token, type: "email" })); },
+    async passwordLogin(email, password) {
+      const r = await sb.auth.signInWithPassword({ email, password });
+      if (!r.error) return;
+      if (!/invalid login/i.test(r.error.message || "")) throw r.error;
+      const s = await sb.auth.signUp({ email, password });
+      if (s.error) {
+        if (/already|registered/i.test(s.error.message || "")) throw new Error("Password sbagliata. Se non te la ricordi tocca \"Password dimenticata\".");
+        throw s.error;
+      }
+      if (!s.data.session) throw new Error("Account creato: conferma dall'email che ti abbiamo mandato, poi entra.");
+    },
+    async setPassword(password) { ok(await sb.auth.updateUser({ password })); },
     async signOut() { await sb.auth.signOut(); },
 
     async myWorkspaces() {
@@ -89,6 +101,8 @@ function demoApi() {
     onAuth(cb) { authCb = cb; },
     async sendCode() {},
     async verifyCode(email) { db.user = { id: "demo-user", email }; save(); authCb(sess()); },
+    async passwordLogin(email) { db.user = { id: "demo-user", email }; save(); authCb(sess()); },
+    async setPassword() {},
     async signOut() { db.user = null; save(); authCb(null); },
     async myWorkspaces() { return db.user ? db.workspaces.map(w => ({ id: w.id, name: w.name, role: "owner", me: w.me })) : []; },
     async createWorkspace(name, me) { const w = { id: uuid(), name, me, pr_code: code(8), door_code: code(8) }; db.workspaces.push(w); save(); return w.id; },
