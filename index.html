@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Circle x Niteo</title>
+<meta name="description" content="Liste, QR su WhatsApp e ingressi alla porta per PR e staff.">
+<meta name="theme-color" content="#07060b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Circle × Niteo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo"><div class="mark"></div><div class="wm">THE CIRCLE <b>×</b> NITEO<small id="wsName">GUEST LIST</small></div></div>
+    <div class="sync" id="sync"><i></i><span>…</span></div>
+  </header>
+  <div id="demoBar" class="demo hidden">Modalità demo: i dati restano solo su questo telefono.</div>
+  <main id="view"><div class="empty"><div class="ring spin"></div>Caricamento…</div></main>
+</div>
+
+<nav id="nav" class="hidden"><div class="in">
+  <button data-tab="events"><span class="ic">◎</span>Serate</button>
+  <button data-tab="door"><span class="ic">⌗</span>Porta</button>
+  <button data-tab="team"><span class="ic">✦</span>Team</button>
+</div></nav>
+
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
