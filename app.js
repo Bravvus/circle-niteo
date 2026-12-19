@@ -98,14 +98,15 @@ function renderLogin() {
     <div class="card">
       <form id="f1">
         <div class="field"><label for="email">La tua email</label><input id="email" type="email" autocomplete="email" inputmode="email" required placeholder="nome@esempio.it"></div>
-        <button class="btn primary full" id="b1">Entra con la tua email</button>
+        <div class="field"><label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required minlength="6" placeholder="Almeno 6 caratteri"></div>
+        <p class="muted" style="margin:0 0 12px">La prima volta scegli tu una password: l'account si crea da solo.</p>
+        <button class="btn primary full" id="b1">Entra</button>
+        <button type="button" class="btn ghost full" id="forgot" style="margin-top:10px">Password dimenticata</button>
       </form>
-      <form id="f2" class="hidden">
+      <div id="f2" class="hidden">
         <p class="muted" id="sentTo"></p>
-        <div class="field"><label for="otp">Codice (solo se nell'email c'è un codice)</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></div>
-        <button class="btn primary full" id="b2">Entra</button>
-        <button type="button" class="btn ghost full" id="again" style="margin-top:10px">Cambia email</button>
-      </form>
+        <button type="button" class="btn ghost full" id="again">Torna indietro</button>
+      </div>
       <div class="err" id="err"></div>
     </div>
     <div class="steps">
@@ -113,25 +114,23 @@ function renderLogin() {
       <div class="step"><div class="n">2</div><div><b>Metti i nomi e mandi il QR</b><p>Un tocco e parte su WhatsApp, dal tuo numero.</p></div></div>
       <div class="step"><div class="n">3</div><div><b>La porta scansiona</b><p>Con la fotocamera del telefono. Vedi chi entra in diretta.</p></div></div>
     </div>`;
-  let email = "";
   $("#f1").onsubmit = async ev => {
     ev.preventDefault(); $("#err").textContent = "";
-    email = $("#email").value.trim(); if (!email) return;
+    const email = $("#email").value.trim(), pw = $("#pw").value;
+    if (!email || pw.length < 6) { $("#err").textContent = "Scrivi email e una password di almeno 6 caratteri"; return; }
     $("#b1").disabled = true;
+    try { await S.api.passwordLogin(email, pw); } catch (e) { const er = $("#err"); if (er) er.textContent = errMsg(e); }
+    const b1 = $("#b1"); if (b1) b1.disabled = false;
+  };
+  $("#forgot").onclick = async () => {
+    $("#err").textContent = "";
+    const email = $("#email").value.trim();
+    if (!email) { $("#err").textContent = "Scrivi prima la tua email"; return; }
     try {
       await S.api.sendCode(email);
       $("#f1").classList.add("hidden"); $("#f2").classList.remove("hidden");
-      $("#sentTo").textContent = DEMO ? "Demo: scrivi un numero qualsiasi." : `Ti abbiamo mandato un'email a ${email}: aprila da questo telefono e tocca il link per entrare. Controlla anche lo spam.`;
-      $("#otp").focus();
-    } catch (e) { $("#err").textContent = errMsg(e); }
-    $("#b1").disabled = false;
-  };
-  $("#f2").onsubmit = async ev => {
-    ev.preventDefault(); $("#err").textContent = "";
-    const t = $("#otp").value.trim(); if (!t) return;
-    $("#b2").disabled = true;
-    try { await S.api.verifyCode(email, t); } catch (e) { $("#err").textContent = "Codice non valido o scaduto"; }
-    $("#b2").disabled = false;
+      $("#sentTo").textContent = `Ti abbiamo mandato un'email a ${email}: aprila da questo telefono e tocca il link. Una volta dentro, scegli una nuova password dalla scheda Team.`;
+    } catch (e) { $("#err").textContent = /rate limit/i.test(errMsg(e)) ? "Troppe email in poco tempo: riprova tra un'ora." : errMsg(e); }
   };
   $("#again").onclick = () => { $("#f2").classList.add("hidden"); $("#f1").classList.remove("hidden"); };
 }
@@ -522,9 +521,19 @@ async function renderTeam(v) {
       ${S.wss.length > 1 ? `<div class="field"><label for="sw">Cambia team</label><select id="sw">${S.wss.map(w => `<option value="${esc(w.id)}" ${w.id === S.ws.id ? "selected" : ""}>${esc(w.name)} — ${esc(ROLE[w.role])}</option>`).join("")}</select></div>` : ""}
       <button class="btn ghost full" id="other">Entra in un altro team o creane uno</button>
       ${isOwner ? `<button class="btn ghost full" id="ren">Rinomina team</button>` : ""}
+      <button class="btn ghost full" id="pwd">Cambia password</button>
       <button class="btn ghost full" id="out">Esci dall'account</button>
     </div>`;
   $("#other").onclick = () => renderOnboard();
+  $("#pwd").onclick = () => openSheet(`
+      <h2>Cambia password</h2>
+      <form id="fp" style="margin-top:14px"><div class="field"><label for="np">Nuova password</label><input id="np" type="password" autocomplete="new-password" required minlength="6" placeholder="Almeno 6 caratteri"></div><button class="btn primary full">Salva</button></form>`, s => {
+      s.querySelector("#fp").onsubmit = async ev => {
+        ev.preventDefault(); const p = s.querySelector("#np").value;
+        if (p.length < 6) return toast("Almeno 6 caratteri");
+        try { await S.api.setPassword(p); closeSheet(); toast("Password aggiornata"); } catch (e) { toast(errMsg(e)); }
+      };
+    });
   $("#out").onclick = async () => { stopCam(); S.ws = null; await S.api.signOut(); };
   const sw = $("#sw"); if (sw) sw.onchange = () => openWs(S.wss.find(w => w.id === sw.value));
   const ren = $("#ren"); if (ren) ren.onclick = () => openSheet(`
