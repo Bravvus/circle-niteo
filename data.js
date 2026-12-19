@@ -39,9 +39,12 @@ async function supabaseApi() {
 
     async myWorkspaces() {
       const uid = (await sb.auth.getUser()).data.user?.id;
-      const rows = ok(await sb.from("members").select("role, display_name, workspace_id, workspaces(id, name)").eq("user_id", uid));
-      return rows.map(r => ({ id: r.workspace_id, name: r.workspaces?.name || "", role: r.role, me: r.display_name }));
+      const rows = ok(await sb.from("members").select("role, display_name, workspace_id, workspaces(id, name, open)").eq("user_id", uid));
+      return rows.map(r => ({ id: r.workspace_id, name: r.workspaces?.name || "", role: r.role, me: r.display_name, open: !!r.workspaces?.open }));
     },
+    async openTeams() { return ok(await sb.rpc("open_teams")) || []; },
+    async joinOpen(ws, me) { return ok(await sb.rpc("join_open", { ws, my_name: me })); },
+    async setOpen(ws, open) { ok(await sb.from("workspaces").update({ open }).eq("id", ws)); },
     async createWorkspace(name, me) { return ok(await sb.rpc("create_workspace", { ws_name: name, my_name: me })); },
     async joinWorkspace(invite, me) { return ok(await sb.rpc("join_workspace", { invite, my_name: me })); },
     async codes(ws) { return (ok(await sb.rpc("get_codes", { ws })) || [])[0] || null; },
@@ -107,6 +110,9 @@ function demoApi() {
     async myWorkspaces() { return db.user ? db.workspaces.map(w => ({ id: w.id, name: w.name, role: "owner", me: w.me })) : []; },
     async createWorkspace(name, me) { const w = { id: uuid(), name, me, pr_code: code(8), door_code: code(8) }; db.workspaces.push(w); save(); return w.id; },
     async joinWorkspace() { throw new Error("In modalità demo non puoi entrare in un team: collega Supabase."); },
+    async openTeams() { return []; },
+    async joinOpen() { throw new Error("Non disponibile in demo"); },
+    async setOpen(ws, open) { const w = db.workspaces.find(x => x.id === ws); if (w) { w.open = open; save(); } },
     async codes(ws) { const w = db.workspaces.find(x => x.id === ws); return w && { pr_code: w.pr_code, door_code: w.door_code }; },
     async regenCodes(ws) { const w = db.workspaces.find(x => x.id === ws); w.pr_code = code(8); w.door_code = code(8); save(); },
     async renameWorkspace(ws, name) { db.workspaces.find(x => x.id === ws).name = name; save(); },
