@@ -136,44 +136,57 @@ function renderLogin() {
 }
 
 // ---------- onboarding ----------
-function renderOnboard(prefill = "") {
+async function renderOnboard(prefill = "") {
   $("#nav").classList.add("hidden");
   const hasWs = S.wss.length > 0;
+  let open = [];
+  try { open = (await S.api.openTeams()).filter(t => !S.wss.some(w => w.id === t.id)); } catch {}
   $("#view").innerHTML = `
     ${hasWs ? `<button class="back" id="back">← Indietro</button>` : ""}
     <h1>${prefill ? "Entra nel team" : "Benvenuto"}</h1>
-    <p class="sub">${prefill ? "Ti hanno invitato. Metti il tuo nome ed entra." : "Crea il tuo team o entra con il codice che ti ha dato il titolare."}</p>
+    <p class="sub">Scrivi il tuo nome ed entra nel team.</p>
+    <div class="field"><label for="jn">Il tuo nome</label><input id="jn" autocomplete="name" required placeholder="Marco Rossi"></div>
+    ${open.length && !prefill ? `
+    <div class="stack">
+      ${open.map(t => `<button class="btn primary full" data-open="${esc(t.id)}">Entra in ${esc(t.name)}</button>`).join("")}
+    </div>
+    <p class="muted" style="margin:18px 0 8px">Hai un codice d'invito (per esempio per la porta)?</p>` : ""}
     <div class="card">
       <h2>Entra con un codice</h2>
       <form id="fj" style="margin-top:12px">
-        <div class="field"><label for="jn">Il tuo nome</label><input id="jn" autocomplete="name" required placeholder="Marco Rossi"></div>
         <div class="field"><label for="jc">Codice d'invito</label><input id="jc" required class="bigcode" style="text-transform:uppercase" maxlength="8" value="${esc(prefill)}" placeholder="K7QX2M9A"></div>
-        <button class="btn primary full">Entra nel team</button>
+        <button class="btn ${open.length && !prefill ? "ghost" : "primary"} full">Entra con il codice</button>
       </form>
     </div>
     ${prefill ? "" : `
     <div class="card" style="margin-top:12px">
       <h2>Crea un team</h2>
-      <p class="muted">Per il titolare o il capo staff. Poi inviti PR e porta.</p>
+      <p class="muted">Solo per il titolare. Poi inviti PR e porta.</p>
       <form id="fc">
         <div class="field"><label for="cw">Nome del team</label><input id="cw" required placeholder="The Circle"></div>
-        <div class="field"><label for="cn">Il tuo nome</label><input id="cn" autocomplete="name" required placeholder="Marco Rossi"></div>
         <button class="btn ghost full">Crea team</button>
       </form>
     </div>`}
     <div class="err" id="err"></div>
     <button class="btn ghost full" id="out" style="margin-top:8px">Esci</button>`;
+  const myName = () => { const n = $("#jn").value.trim(); if (!n) { $("#err").textContent = "Scrivi prima il tuo nome"; $("#jn").focus(); } return n; };
   if (hasWs) $("#back").onclick = () => openWs(S.ws || S.wss[0]);
   $("#out").onclick = () => S.api.signOut();
+  document.querySelectorAll("[data-open]").forEach(b => b.onclick = async () => {
+    $("#err").textContent = ""; const n = myName(); if (!n) return;
+    b.disabled = true;
+    try { const id = await S.api.joinOpen(b.dataset.open, n); await afterJoin(id); toast("Sei entrato nel team"); }
+    catch (e) { $("#err").textContent = errMsg(e); b.disabled = false; }
+  });
   $("#fj").onsubmit = async ev => {
-    ev.preventDefault(); $("#err").textContent = "";
-    try { const id = await S.api.joinWorkspace($("#jc").value.trim().toUpperCase(), $("#jn").value.trim()); await afterJoin(id); }
+    ev.preventDefault(); $("#err").textContent = ""; const n = myName(); if (!n) return;
+    try { const id = await S.api.joinWorkspace($("#jc").value.trim().toUpperCase(), n); await afterJoin(id); }
     catch (e) { $("#err").textContent = errMsg(e); }
   };
   const fc = $("#fc");
   if (fc) fc.onsubmit = async ev => {
-    ev.preventDefault(); $("#err").textContent = "";
-    try { const id = await S.api.createWorkspace($("#cw").value.trim(), $("#cn").value.trim()); await afterJoin(id); toast("Team creato"); }
+    ev.preventDefault(); $("#err").textContent = ""; const n = myName(); if (!n) return;
+    try { const id = await S.api.createWorkspace($("#cw").value.trim(), n); await afterJoin(id); toast("Team creato"); }
     catch (e) { $("#err").textContent = errMsg(e); }
   };
 }
@@ -507,9 +520,14 @@ async function renderTeam(v) {
     <h1>${esc(S.ws.name)}</h1>
     <p class="sub">Sei <b>${esc(ROLE[role()] || role())}</b>${S.ws.me ? " come " + esc(S.ws.me) : ""}.</p>
     ${isOwner ? `
+    <div class="card" style="margin-bottom:12px">
+      <h2>Ingresso libero</h2>
+      <p class="muted">${S.ws.open ? "Attivo: chiunque si registra nell'app può entrare nel team come PR, senza codice." : "Spento: per entrare serve il codice d'invito."}</p>
+      <button class="btn ${S.ws.open ? "ghost" : "primary"} full" id="openTgl">${S.ws.open ? "Spegni ingresso libero" : "Attiva ingresso libero"}</button>
+    </div>
     <div class="card">
       <h2>Invita lo staff</h2>
-      <p class="muted">Manda il link: chi lo apre entra nel team con il ruolo giusto. Non serve nessuna app.</p>
+      <p class="muted">Manda il link: chi lo apre entra nel team con il ruolo giusto. Il codice della porta serve sempre per chi controlla gli ingressi.</p>
       <div id="codes" class="stack" style="margin-top:8px"><div class="muted">Caricamento…</div></div>
       <button class="btn ghost sm full" id="regen" style="margin-top:12px">Cambia i codici (quelli vecchi smettono di funzionare)</button>
     </div>` : ""}
@@ -525,6 +543,9 @@ async function renderTeam(v) {
       <button class="btn ghost full" id="out">Esci dall'account</button>
     </div>`;
   $("#other").onclick = () => renderOnboard();
+  const ot = $("#openTgl"); if (ot) ot.onclick = async () => {
+    try { await S.api.setOpen(S.ws.id, !S.ws.open); S.ws.open = !S.ws.open; toast(S.ws.open ? "Ingresso libero attivo" : "Ingresso libero spento"); render(); } catch (e) { toast(errMsg(e)); }
+  };
   $("#pwd").onclick = () => openSheet(`
       <h2>Cambia password</h2>
       <form id="fp" style="margin-top:14px"><div class="field"><label for="np">Nuova password</label><input id="np" type="password" autocomplete="new-password" required minlength="6" placeholder="Almeno 6 caratteri"></div><button class="btn primary full">Salva</button></form>`, s => {
