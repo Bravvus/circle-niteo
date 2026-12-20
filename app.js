@@ -76,7 +76,7 @@ async function reload() {
 // ---------- guest pass (link in WhatsApp, no login) ----------
 function renderPass(code, evName) {
   const h = new URLSearchParams(location.hash.slice(1));
-  const name = h.get("n") || "", plus = parseInt(h.get("p")) || 0, d = h.get("d") || "", t = h.get("t") || "", venue = h.get("v") || "";
+  const name = h.get("n") || "", plus = parseInt(h.get("p")) || 0, d = h.get("d") || "", t = h.get("t") || "", venue = h.get("v") || "", tb = h.get("tb") || "";
   document.body.classList.add("passmode");
   $("#nav").classList.add("hidden");
   $("#sync").classList.add("hidden");
@@ -87,6 +87,7 @@ function renderPass(code, evName) {
       <div class="prule">La tua prevendita</div>
       ${name ? `<div class="pname">${esc(name)}</div>` : ""}
       ${plus ? `<div class="pplus">+ ${plus} ${plus === 1 ? "accompagnatore" : "accompagnatori"}</div>` : ""}
+      ${tb ? `<div class="ptav">Tavolo ${esc(tb)}</div>` : ""}
       <div class="pcard"><div class="pinner">
         <div class="pev">${esc(evName || "The Circle × Niteo")}</div>
         ${when || venue ? `<div class="pmeta">${esc(when)}${when && venue ? "<br>" : ""}${esc(venue)}</div>` : `<div style="height:16px"></div>`}
@@ -255,6 +256,7 @@ function renderEvent(v) {
   const f = S.filter.toLowerCase(), view = S.view || "all";
   let shown = f ? gs.filter(g => (g.name + " " + g.phone + " " + g.code).toLowerCase().includes(f)) : gs;
   if (view === "todo") shown = shown.filter(g => !g.sent); else if (view === "in") shown = shown.filter(g => g.entered);
+  const tavoli = [...new Set(gs.filter(g => g.tavolo).map(g => g.tavolo))].sort((a, b) => a.localeCompare(b));
   const canEdit = role() === "owner" || e.created_by === S.uid;
   v.innerHTML = `
     <button class="back" id="back">← Serate</button>
@@ -266,27 +268,34 @@ function renderEvent(v) {
       <div class="kpi"><b>${sent}</b><span>QR mandati</span></div>
       <div class="kpi"><b style="color:var(--ok)">${inn}</b><span>entrati</span></div>
     </div>
-    <button class="btn add full" id="addG">＋ Aggiungi persona</button>
+    <div class="row addrow">
+      <button class="btn add" id="addG">＋ Persona</button>
+      <button class="btn add" id="addT">＋ Tavolo</button>
+    </div>
     <input class="input search" id="q" type="search" placeholder="Cerca nome, numero o codice" value="${esc(S.filter)}" aria-label="Cerca">
     <div class="seg" role="tablist">
       <button data-v="all" class="${view === "all" ? "on" : ""}">Tutti</button>
       <button data-v="todo" class="${view === "todo" ? "on" : ""}">Da mandare</button>
       <button data-v="in" class="${view === "in" ? "on" : ""}">Entrati</button>
+      <button data-v="tav" class="${view === "tav" ? "on" : ""}">Tavoli${tavoli.length ? " " + tavoli.length : ""}</button>
     </div>
-    <div class="guests" id="gl">
+    ${view === "tav" ? tablesHtml(gs, f) : `<div class="guests" id="gl">
       ${shown.length ? shown.map(g => `
         <button class="g" data-id="${esc(g.id)}">
           <div class="av">${esc(initials(g.name))}</div>
-          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${esc(maskPhone(g.phone))} · ${esc(g.code)}</p></div>
+          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.tavolo ? `<span class="ttag">Tavolo ${esc(g.tavolo)}</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}</p></div>
           ${g.entered ? `<span class="pill in">✓ Entrato</span>` : g.sent ? `<span class="pill sent">Mandato</span>` : `<span class="pill todo">Da mandare</span>`}
         </button>`).join("") : `<div class="empty">${gs.length ? "Nessun risultato." : "Lista vuota. Aggiungi il primo nome."}</div>`}
-    </div>
+    </div>`}
     <div class="row" style="margin-top:18px">
       <button class="btn ghost sm" id="copy">Copia lista per il locale</button>
       ${canEdit ? `<button class="btn ghost sm" id="editEv">Modifica serata</button>` : ""}
     </div>`;
   $("#back").onclick = () => { S.eventId = null; render(); };
   $("#addG").onclick = () => openAddGuest(e);
+  $("#addT").onclick = () => openAddTable(e);
+  v.querySelectorAll("[data-addto]").forEach(b => b.onclick = () => openAddGuest(e, b.dataset.addto));
+  v.querySelectorAll(".tcard .thead").forEach(h => h.onclick = () => { const k = h.parentElement.dataset.t; S.open = S.open || {}; S.open[k] = !S.open[k]; render(); });
   const q = $("#q");
   q.oninput = () => { S.filter = q.value; const pos = q.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
   v.querySelectorAll(".seg button").forEach(b => b.onclick = () => { S.view = b.dataset.v; render(); });
@@ -295,10 +304,42 @@ function renderEvent(v) {
   const ee = $("#editEv"); if (ee) ee.onclick = () => openEventSheet(e);
 }
 
+function tablesHtml(gs, f) {
+  const by = {};
+  gs.filter(g => g.tavolo).forEach(g => (by[g.tavolo] = by[g.tavolo] || []).push(g));
+  let names = Object.keys(by).sort((a, b) => a.localeCompare(b));
+  if (f) names = names.filter(t => (t + " " + by[t].map(g => g.name + " " + g.code).join(" ")).toLowerCase().includes(f));
+  if (!names.length) return `<div class="empty">${Object.keys(by).length ? "Nessun risultato." : "Nessun tavolo.<br>Tocca “＋ Tavolo” e scrivi il nome di chi lo prenota."}</div>`;
+  S.open = S.open || {};
+  return `<div class="tables">${names.map(t => {
+    const list = by[t].slice().sort((a, b) => (a.name === t ? -1 : b.name === t ? 1 : a.name.localeCompare(b.name)));
+    const ppl = list.reduce((n, g) => n + 1 + (+g.plus || 0), 0), inn = list.filter(g => g.entered).reduce((n, g) => n + 1 + (+g.plus || 0), 0);
+    const open = S.open[t] !== false;
+    return `<div class="tcard${open ? " open" : ""}" data-t="${esc(t)}">
+      <button class="thead">
+        <div class="tico">🍾</div>
+        <div class="who"><p>Tavolo ${esc(t)}</p><p class="ph">${list.length} ${list.length === 1 ? "nome" : "nomi"} · ${ppl} pers. · ${inn} entrati</p></div>
+        <span class="chev">${open ? "▾" : "▸"}</span>
+      </button>
+      ${open ? `<div class="guests tsub">${list.map(g => `
+        <button class="g" data-id="${esc(g.id)}">
+          <div class="av">${esc(initials(g.name))}</div>
+          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.name === t ? `<span class="ttag">capotavola</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}</p></div>
+          ${g.entered ? `<span class="pill in">✓ Entrato</span>` : g.sent ? `<span class="pill sent">Mandato</span>` : `<span class="pill todo">Da mandare</span>`}
+        </button>`).join("")}
+        <button class="btn ghost sm full" data-addto="${esc(t)}">＋ Aggiungi al tavolo</button>
+      </div>` : ""}
+    </div>`;
+  }).join("")}</div>`;
+}
+
 function listText(e, gs) {
   const people = gs.reduce((n, g) => n + 1 + (+g.plus || 0), 0);
   return `${e.name} — ${e.venue}\n${fmtDate(e.date)}${e.time ? " · " + e.time : ""}\n${gs.length} nomi, ${people} persone\n\n` +
-    gs.map((g, i) => `${i + 1}. ${g.name}${g.plus ? " +" + g.plus : ""} — ${g.code}${g.entered ? " ✓" : ""}`).join("\n") + "\n\nThe Circle × Niteo";
+    gs.filter(g => !g.tavolo).map((g, i) => `${i + 1}. ${g.name}${g.plus ? " +" + g.plus : ""} — ${g.code}${g.entered ? " ✓" : ""}`).join("\n") +
+    [...new Set(gs.filter(g => g.tavolo).map(g => g.tavolo))].sort().map(t => `\n\nTAVOLO ${t.toUpperCase()}\n` +
+      gs.filter(g => g.tavolo === t).map((g, i) => `${i + 1}. ${g.name}${g.plus ? " +" + g.plus : ""} — ${g.code}${g.entered ? " ✓" : ""}`).join("\n")).join("") +
+    "\n\nThe Circle × Niteo";
 }
 
 // ---------- sheets ----------
@@ -338,10 +379,35 @@ function openEventSheet(ex) {
   });
 }
 
-function openAddGuest(e) {
+function openAddTable(e) {
   openSheet(`
-    <h2>Aggiungi persona</h2>
-    <p class="muted">${esc(e.name)} · ${esc(e.venue)}</p>
+    <h2>Nuovo tavolo</h2>
+    <p class="muted">Il tavolo prende il nome di chi lo prenota. Poi aggiungi le persone che entrano con lui.</p>
+    <form id="ft2">
+      <div class="field"><label for="tn">Nome e cognome di chi prenota</label><input id="tn" required maxlength="80" placeholder="Marco Rossi" autocomplete="off"></div>
+      <div class="field"><label for="tp">Cellulare (WhatsApp)</label><input id="tp" type="tel" inputmode="tel" maxlength="30" placeholder="333 1234567"></div>
+      <button class="btn primary full">Crea tavolo</button>
+    </form>
+  `, s => {
+    s.querySelector("#tn").focus();
+    s.querySelector("#ft2").onsubmit = async ev => {
+      ev.preventDefault();
+      const name = s.querySelector("#tn").value.trim(); if (!name) return;
+      if (guestsOf(e.id).some(g => g.tavolo && g.tavolo.toLowerCase() === name.toLowerCase())) { toast("Esiste già il tavolo " + name); return; }
+      try {
+        const g = await S.api.addGuest(S.ws.id, { event_id: e.id, name, phone: s.querySelector("#tp").value.trim(), plus: 0, tavolo: name });
+        S.guests.push(g); S.view = "tav"; S.open = S.open || {}; S.open[name] = true; render();
+        toast("Tavolo " + name + " creato");
+        openAddGuest(e, name);
+      } catch (err) { toast(errMsg(err)); }
+    };
+  });
+}
+
+function openAddGuest(e, tavolo) {
+  openSheet(`
+    <h2>${tavolo ? "Aggiungi al tavolo" : "Aggiungi persona"}</h2>
+    <p class="muted">${tavolo ? "🍾 Tavolo " + esc(tavolo) + " · " : ""}${esc(e.name)} · ${esc(e.venue)}</p>
     <form id="fg">
       <div class="field"><label for="gn">Nome e cognome</label><input id="gn" required maxlength="80" placeholder="Giulia Bianchi" autocomplete="off"></div>
       <div class="row">
@@ -359,7 +425,7 @@ function openAddGuest(e) {
       ev.preventDefault();
       const name = s.querySelector("#gn").value.trim(); if (!name) return;
       try {
-        const g = await S.api.addGuest(S.ws.id, { event_id: e.id, name, phone: s.querySelector("#gp").value.trim(), plus: Math.max(0, parseInt(s.querySelector("#gx").value) || 0) });
+        const g = await S.api.addGuest(S.ws.id, { event_id: e.id, name, phone: s.querySelector("#gp").value.trim(), plus: Math.max(0, parseInt(s.querySelector("#gx").value) || 0), tavolo: tavolo || null });
         S.guests.push(g); render();
         if (send) { openGuest(g.id); return; }
         s.querySelector("#gn").value = ""; s.querySelector("#gp").value = ""; s.querySelector("#gx").value = "0"; s.querySelector("#gn").focus();
@@ -377,10 +443,11 @@ function waNumber(p) {
 const passUrl = (g, e) => {
   const q = new URLSearchParams({ qr: g.code, e: e?.name || "", n: g.name || "", d: e?.date || "", t: e?.time || "", v: e?.venue || "" });
   if (+g.plus) q.set("p", g.plus);
+  if (g.tavolo) q.set("tb", g.tavolo);
   return `${SITE}#${q.toString()}`;
 };
 function waText(g, e) {
-  return `Ciao ${g.name.split(" ")[0]}! Ecco la tua prevendita per ${e.name} @ ${e.venue} — ${fmtDate(e.date)}${e.time ? " ore " + e.time : ""}.\n\nApri il link e mostra il QR alla porta:\n${passUrl(g, e)}\n\nCodice: ${g.code}\nThe Circle × Niteo`;
+  return `Ciao ${g.name.split(" ")[0]}! Ecco la tua prevendita per ${e.name} @ ${e.venue} — ${fmtDate(e.date)}${e.time ? " ore " + e.time : ""}.${g.tavolo ? "\nTavolo: " + g.tavolo : ""}\n\nApri il link e mostra il QR alla porta:\n${passUrl(g, e)}\n\nCodice: ${g.code}\nThe Circle × Niteo`;
 }
 
 function openGuest(gid) {
@@ -389,7 +456,7 @@ function openGuest(gid) {
   const markSent = () => { if (!g.sent) { g.sent = true; S.api.updateGuest(g.id, { sent: true }).catch(() => {}); render(); } };
   openSheet(`
     <h2>${esc(g.name)}</h2>
-    <p class="muted">${esc(e.name || "")} · ${esc(maskPhone(g.phone)) || "senza numero"}${g.plus ? ` · +${esc(g.plus)}` : ""}</p>
+    <p class="muted">${g.tavolo ? "🍾 Tavolo " + esc(g.tavolo) + " · " : ""}${esc(e.name || "")} · ${esc(maskPhone(g.phone)) || "senza numero"}${g.plus ? ` · +${esc(g.plus)}` : ""}</p>
     <div class="qrbox" id="qr"></div>
     <div class="code">${esc(g.code)}</div>
     <p class="muted" style="text-align:center;margin-top:0">${g.entered ? "✓ Entrato alle " + esc(fmtTime(g.entered_at)) : "Non ancora entrato"}</p>
@@ -520,8 +587,8 @@ async function checkIn(c) {
   try {
     const r = await S.api.checkIn(S.ws.id, c, S.doorEvent);
     if (!r || r.status === "none") { showRes("no", `<div class="big">✕ Non in lista</div><p class="muted">Codice ${esc(c)} non trovato${S.doorEvent ? " per questa serata" : ""}.</p>`); buzz([80, 60, 80]); }
-    else if (r.status === "dup") { showRes("dup", `<div class="big">⚠ Già entrato</div><p style="font-size:18px;margin:6px 0"><b>${esc(r.guest_name)}</b>${r.plus ? " +" + esc(r.plus) : ""}</p><p class="muted">Alle ${esc(fmtTime(r.entered_at))} · ${esc(r.event_name || "")}</p>`); buzz([200]); }
-    else { showRes("ok", `<div class="big">✓ Benvenuto</div><p style="font-size:20px;margin:6px 0"><b>${esc(r.guest_name)}</b>${r.plus ? ` <span class="muted">+${esc(r.plus)}</span>` : ""}</p><p class="muted">${esc(r.event_name || "")}</p>`); buzz([40]); }
+    else if (r.status === "dup") { showRes("dup", `<div class="big">⚠ Già entrato</div><p style="font-size:18px;margin:6px 0"><b>${esc(r.guest_name)}</b>${r.plus ? " +" + esc(r.plus) : ""}</p>${r.tavolo ? `<p class="dtav">🍾 Tavolo ${esc(r.tavolo)}</p>` : ""}<p class="muted">Alle ${esc(fmtTime(r.entered_at))} · ${esc(r.event_name || "")}</p>`); buzz([200]); }
+    else { showRes("ok", `<div class="big">✓ Benvenuto</div><p style="font-size:20px;margin:6px 0"><b>${esc(r.guest_name)}</b>${r.plus ? ` <span class="muted">+${esc(r.plus)}</span>` : ""}</p>${r.tavolo ? `<p class="dtav">🍾 Tavolo ${esc(r.tavolo)}</p>` : ""}<p class="muted">${esc(r.event_name || "")}</p>`); buzz([40]); }
     doorStats();
     if (canManage()) { const g = S.guests.find(x => x.code === c); if (g && r?.status === "ok") { g.entered = true; g.entered_at = r.entered_at; } }
   } catch (e) { showRes("no", `<div class="big">Errore</div><p class="muted">${esc(errMsg(e))}</p>`); }
