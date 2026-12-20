@@ -3,24 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Circle x Niteo</title>
-<meta name="description" content="Liste, QR su WhatsApp e ingressi alla porta per PR e staff.">
-<meta name="theme-color" content="#07060b">
+<title>The Circle per Niteo Night</title>
+<meta name="description" content="La tua prevendita per Niteo Night: apri il link e mostra il QR alla porta.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="The Circle per Niteo Night">
+<meta property="og:title" content="The Circle per Niteo Night – La tua prevendita">
+<meta property="og:description" content="Apri il link e mostra il QR alla porta.">
+<meta property="og:url" content="https://bravvus.github.io/circle-niteo/">
+<meta property="og:image" content="https://bravvus.github.io/circle-niteo/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Circle per Niteo Night">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Circle × Niteo">
+<meta name="apple-mobile-web-app-title" content="The Circle">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="pass.css">
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="logo"><div class="mark"></div><div class="wm">THE CIRCLE <b>×</b> NITEO<small id="wsName">GUEST LIST</small></div></div>
+    <div class="logo"><div class="mark" role="img" aria-label="The Circle"></div><div class="wm"><span>per Niteo Night</span><small id="wsName">GUEST LIST</small></div></div>
     <div class="sync" id="sync"><i></i><span>…</span></div>
   </header>
   <div id="demoBar" class="demo hidden">Modalità demo: i dati restano solo su questo telefono.</div>
@@ -37,6 +48,7 @@
 <div class="toast" id="toast" role="status"></div>
 
 <script src="config.js"></script>
+<script src="install.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script type="module" src="app.js"></script>
