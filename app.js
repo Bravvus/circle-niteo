@@ -68,7 +68,7 @@ async function reload() {
   if (!S.ws) return;
   try {
     const [ev, gs] = await Promise.all([S.api.events(S.ws.id), canManage() ? S.api.guests(S.ws.id) : Promise.resolve([])]);
-    S.events = ev || []; S.guests = gs || [];
+    S.events = ev || []; S.guests = gs || []; if (role() === "owner") S.api.members(S.ws.id).then(ms => { S.prNames = Object.fromEntries(ms.map(m => [m.user_id, m.display_name || "PR"])); render(); }).catch(() => {});
   } catch (e) { toast(errMsg(e)); }
   render();
 }
@@ -218,7 +218,7 @@ function render() {
 }
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); scrollTo(0, 0); });
 
-const guestsOf = eid => S.guests.filter(g => g.event_id === eid);
+const guestsOf = eid => S.guests.filter(g => g.event_id === eid); const prTag = g => role() === "owner" && S.prNames ? `<b style="display:block;color:var(--gold2);font-weight:600;margin-top:2px">Venduta da ${esc(S.prNames[g.added_by] || "?")}</b>` : "";
 
 function renderEvents(v) {
   const today = localISO(new Date());
@@ -283,7 +283,7 @@ function renderEvent(v) {
       ${shown.length ? shown.map(g => `
         <button class="g" data-id="${esc(g.id)}">
           <div class="av">${esc(initials(g.name))}</div>
-          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.tavolo ? `<span class="ttag">Tavolo ${esc(g.tavolo)}</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}</p></div>
+          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.tavolo ? `<span class="ttag">Tavolo ${esc(g.tavolo)}</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}${prTag(g)}</p></div>
           ${g.entered ? `<span class="pill in">✓ Entrato</span>` : g.sent ? `<span class="pill sent">Mandato</span>` : `<span class="pill todo">Da mandare</span>`}
         </button>`).join("") : `<div class="empty">${gs.length ? "Nessun risultato." : "Lista vuota. Aggiungi il primo nome."}</div>`}
     </div>`}
@@ -324,7 +324,7 @@ function tablesHtml(gs, f) {
       ${open ? `<div class="guests tsub">${list.map(g => `
         <button class="g" data-id="${esc(g.id)}">
           <div class="av">${esc(initials(g.name))}</div>
-          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.name === t ? `<span class="ttag">capotavola</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}</p></div>
+          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.name === t ? `<span class="ttag">capotavola</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}${prTag(g)}</p></div>
           ${g.entered ? `<span class="pill in">✓ Entrato</span>` : g.sent ? `<span class="pill sent">Mandato</span>` : `<span class="pill todo">Da mandare</span>`}
         </button>`).join("")}
         <button class="btn ghost sm full" data-addto="${esc(t)}">＋ Aggiungi al tavolo</button>
@@ -456,7 +456,7 @@ function openGuest(gid) {
   const markSent = () => { if (!g.sent) { g.sent = true; S.api.updateGuest(g.id, { sent: true }).catch(() => {}); render(); } };
   openSheet(`
     <h2>${esc(g.name)}</h2>
-    <p class="muted">${g.tavolo ? "🍾 Tavolo " + esc(g.tavolo) + " · " : ""}${esc(e.name || "")} · ${esc(maskPhone(g.phone)) || "senza numero"}${g.plus ? ` · +${esc(g.plus)}` : ""}</p>
+    <p class="muted">${g.tavolo ? "🍾 Tavolo " + esc(g.tavolo) + " · " : ""}${esc(e.name || "")} · ${esc(maskPhone(g.phone)) || "senza numero"}${prTag(g)}${g.plus ? ` · +${esc(g.plus)}` : ""}</p>
     <div class="qrbox" id="qr"></div>
     <div class="code">${esc(g.code)}</div>
     <p class="muted" style="text-align:center;margin-top:0">${g.entered ? "✓ Entrato alle " + esc(fmtTime(g.entered_at)) : "Non ancora entrato"}</p>
