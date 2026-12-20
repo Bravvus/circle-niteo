@@ -1,0 +1,30 @@
+# Crea icone, logo e anteprima WhatsApp dal logo contenuto in pass.css.
+name: Crea immagini
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - pass.css
+      - scripts/make_images.py
+
+permissions:
+  contents: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepara
+        run: |
+          pip install --quiet pillow
+          curl -sL -o /tmp/Montserrat.ttf "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf"
+      - name: Crea le immagini
+        run: python3 scripts/make_images.py /tmp/Montserrat.ttf
+      - name: Salva
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add logo.webp og.jpg apple-touch-icon.png icon-192.png icon-512.png
+          git diff --cached --quiet || (git commit -m "Immagini del sito" && git push)
