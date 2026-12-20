@@ -68,7 +68,7 @@ async function supabaseApi() {
     async guests(ws) { return ok(await sb.from("guests").select("*").eq("workspace_id", ws).order("name")); },
     async addGuest(ws, g) {
       for (let i = 0; i < 4; i++) {
-        const res = await sb.from("guests").insert({ workspace_id: ws, event_id: g.event_id, name: g.name, phone: g.phone, plus: g.plus, code: code(6) }).select().single();
+        const res = await sb.from("guests").insert({ workspace_id: ws, event_id: g.event_id, name: g.name, phone: g.phone, plus: g.plus, tavolo: g.tavolo || null, code: code(6) }).select().single();
         if (!res.error) return res.data;
         if (res.error.code !== "23505") throw res.error; // codice già usato: riprova
       }
@@ -137,9 +137,9 @@ function demoApi() {
       const g = db.guests.find(x => x.workspace_id === ws && x.code === c && (!ev || x.event_id === ev));
       if (!g) return { status: "none" };
       const en = db.events.find(e => e.id === g.event_id)?.name;
-      if (g.entered) return { status: "dup", guest_name: g.name, plus: g.plus, event_name: en, entered_at: g.entered_at };
+      if (g.entered) return { status: "dup", guest_name: g.name, plus: g.plus, event_name: en, entered_at: g.entered_at, tavolo: g.tavolo };
       g.entered = true; g.entered_at = new Date().toISOString(); save();
-      return { status: "ok", guest_name: g.name, plus: g.plus, event_name: en, entered_at: g.entered_at };
+      return { status: "ok", guest_name: g.name, plus: g.plus, event_name: en, entered_at: g.entered_at, tavolo: g.tavolo };
     },
     async doorStats(ws, ev) {
       const gs = db.guests.filter(g => g.workspace_id === ws && (!ev || g.event_id === ev));
