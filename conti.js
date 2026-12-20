@@ -22,7 +22,7 @@ export function renderConti(v, { S, esc, initials, fmtDate, localISO, toast, ren
     S.contiEv = ([...evs].reverse().find(e => e.date && e.date >= today) || evs[0]).id;
   }
   const e = evs.find(x => x.id === S.contiEv), gs = guestsOf(e.id);
-  const ppl = g => 1 + (+g.plus || 0), price = g => ppl(g) * (g.tavolo ? PRICE.tav : PRICE.pre);
+  const ppl = g => 1 + (+g.plus || 0), price = g => ppl(g) * (g.price != null ? +g.price : (g.tavolo ? PRICE.tav : PRICE.pre));
   const eur = n => n.toLocaleString("it-IT") + "€";
   const names = S.contiNames || {};
   const by = {};
@@ -33,7 +33,7 @@ export function renderConti(v, { S, esc, initials, fmtDate, localISO, toast, ren
   const line = g => `<div class="crow"><span>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}${g.tavolo ? ` <span class="ttag">Tavolo ${esc(g.tavolo)}</span>` : ""}${g.entered ? ' <span class="muted">✓</span>' : ""}</span><b>${eur(price(g))}</b></div>`;
   v.innerHTML = `
     <h1>Conti</h1>
-    <p class="sub">Li vedete solo voi titolari. Prevendita ${PRICE.pre}€ a persona, tavolo ${PRICE.tav}€ a persona.</p>
+    <p class="sub">Li vedete solo voi titolari. Prevendita ${PRICE.pre}€ a persona, tavolo ${PRICE.tav}€ a persona, se non avete messo un prezzo diverso.</p>
     <div class="field"><label for="cev">Serata</label><select id="cev">${evs.map(x => `<option value="${esc(x.id)}" ${x.id === e.id ? "selected" : ""}>${esc(x.name)}${x.date ? " · " + esc(fmtDate(x.date)) : ""}</option>`).join("")}</select></div>
     <div class="card ctot">
       <div class="crow"><span>Prevendite · ${sum(pre, ppl)} persone</span><b>${eur(sum(pre, price))}</b></div>
