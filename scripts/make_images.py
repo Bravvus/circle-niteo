@@ -40,13 +40,24 @@ def fit(img, box_w, box_h):
     return img.resize((round(img.width * s), round(img.height * s)), Image.LANCZOS)
 
 
-# Anteprima WhatsApp 1200x630
+# Anteprima WhatsApp 1200x630: The Circle × Niteo
+nm = re.search(r'data:image/webp;base64,([A-Za-z0-9+/=]+)', open("niteo.css", encoding="utf-8").read())
+niteo = Image.open(io.BytesIO(base64.b64decode(nm.group(1)))).convert("RGBA")
 og = Image.new("RGB", (1200, 630), BG)
-lg = fit(logo, 760, 440)
-og.paste(lg, ((1200 - lg.width) // 2, 40))
+lg = fit(logo, 540, 380)
+nt = niteo.resize((230, 230), Image.LANCZOS)
+gap = 46
 d = ImageDraw.Draw(og)
-d.line([(300, 512), (900, 512)], fill=(120, 98, 62), width=1)
-spaced(d, "PER NITEO NIGHT", font(40, 500), 560, 1200, 14, GOLD)
+xf = font(54, 300)
+xw = d.textlength("×", font=xf)
+total = lg.width + gap + xw + gap + nt.width
+x0 = round((1200 - total) / 2)
+cy = 245
+og.paste(lg, (x0, cy - lg.height // 2))
+d.text((x0 + lg.width + gap, cy), "×", font=xf, fill=GOLD, anchor="lm")
+og.paste(nt, (round(x0 + lg.width + gap + xw + gap), cy - nt.height // 2), nt)
+d.line([(250, 485), (950, 485)], fill=(120, 98, 62), width=1)
+spaced(d, "THE CIRCLE × NITEO NIGHT", font(38, 500), 545, 1200, 10, GOLD)
 og.save("og.jpg", quality=88, optimize=True)
 
 # Icone app (iPhone e Android)
