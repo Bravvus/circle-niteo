@@ -1,0 +1,60 @@
+// Conti: li vedono solo i titolari.
+const PRICE = { pre: 20, tav: 35 };   // € a persona: prevendita, tavolo
+const st = document.createElement("style");
+st.textContent = `.crow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:15px}
+.crow b{color:var(--gold2);white-space:nowrap}
+.crow.big{border-top:1px solid var(--line);margin-top:4px;padding-top:10px;font-size:18px;font-weight:800}
+.crow.big b{font-size:20px}
+.cpr summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer}
+.cpr summary::-webkit-details-marker{display:none}
+.cpr .who{flex:1;min-width:0}.cpr .who p{margin:0}
+.camt{color:var(--gold2);font-size:18px}
+.clist{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}`;
+document.head.appendChild(st);
+
+// ---------- conti (solo titolari) ----------
+export function renderConti(v, { S, esc, initials, fmtDate, localISO, toast, render, guestsOf }) {
+  const $ = s => document.querySelector(s);
+  const evs = [...S.events].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  if (!evs.length) { v.innerHTML = `<h1>Conti</h1><div class="empty">Nessuna serata ancora.</div>`; return; }
+  if (!S.contiEv || !evs.find(e => e.id === S.contiEv)) {
+    const today = localISO(new Date());
+    S.contiEv = ([...evs].reverse().find(e => e.date && e.date >= today) || evs[0]).id;
+  }
+  const e = evs.find(x => x.id === S.contiEv), gs = guestsOf(e.id);
+  const ppl = g => 1 + (+g.plus || 0), price = g => ppl(g) * (g.tavolo ? PRICE.tav : PRICE.pre);
+  const eur = n => n.toLocaleString("it-IT") + "€";
+  const names = S.contiNames || {};
+  const by = {};
+  gs.forEach(g => (by[g.added_by] = by[g.added_by] || []).push(g));
+  const sum = (list, f) => list.reduce((n, g) => n + f(g), 0);
+  const pre = gs.filter(g => !g.tavolo), tav = gs.filter(g => g.tavolo);
+  const prs = Object.keys(by).map(u => ({ u, name: names[u] || "PR", list: by[u], tot: sum(by[u], price) })).sort((a, b) => b.tot - a.tot);
+  const line = g => `<div class="crow"><span>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}${g.tavolo ? ` <span class="ttag">Tavolo ${esc(g.tavolo)}</span>` : ""}${g.entered ? ' <span class="muted">✓</span>' : ""}</span><b>${eur(price(g))}</b></div>`;
+  v.innerHTML = `
+    <h1>Conti</h1>
+    <p class="sub">Li vedete solo voi titolari. Prevendita ${PRICE.pre}€ a persona, tavolo ${PRICE.tav}€ a persona.</p>
+    <div class="field"><label for="cev">Serata</label><select id="cev">${evs.map(x => `<option value="${esc(x.id)}" ${x.id === e.id ? "selected" : ""}>${esc(x.name)}${x.date ? " · " + esc(fmtDate(x.date)) : ""}</option>`).join("")}</select></div>
+    <div class="card ctot">
+      <div class="crow"><span>Prevendite · ${sum(pre, ppl)} persone</span><b>${eur(sum(pre, price))}</b></div>
+      <div class="crow"><span>Tavoli · ${sum(tav, ppl)} persone</span><b>${eur(sum(tav, price))}</b></div>
+      <div class="crow big"><span>TOTALE</span><b>${eur(sum(gs, price))}</b></div>
+      <div class="crow"><span class="muted">Di cui già entrati · ${sum(gs.filter(g => g.entered), ppl)} persone</span><span class="muted">${eur(sum(gs.filter(g => g.entered), price))}</span></div>
+    </div>
+    <h2 style="margin:22px 0 10px">Per ogni PR</h2>
+    <div class="stack">${prs.length ? prs.map(p => `
+      <details class="card cpr">
+        <summary><div class="av">${esc(initials(p.name))}</div><div class="who"><p>${esc(p.name)}</p><p class="ph">${sum(p.list.filter(g => !g.tavolo), ppl)} prevendite · ${sum(p.list.filter(g => g.tavolo), ppl)} al tavolo</p></div><b class="camt">${eur(p.tot)}</b></summary>
+        <div class="clist">${p.list.slice().sort((a, b) => (a.tavolo || "").localeCompare(b.tavolo || "") || a.name.localeCompare(b.name)).map(line).join("")}
+          <div class="crow big"><span>Totale ${esc(p.name)}</span><b>${eur(p.tot)}</b></div></div>
+      </details>`).join("") : `<div class="empty">Nessuna persona in lista per questa serata.</div>`}</div>
+    <button class="btn ghost full" id="cshare" style="margin-top:16px">Copia il conto</button>`;
+  $("#cev").onchange = ev => { S.contiEv = ev.target.value; render(); };
+  $("#cshare").onclick = async () => {
+    const txt = `CONTO ${e.name.toUpperCase()}${e.date ? " · " + fmtDate(e.date) : ""}\n\n` +
+      prs.map(p => `${p.name}: ${sum(p.list.filter(g => !g.tavolo), ppl)} prev. + ${sum(p.list.filter(g => g.tavolo), ppl)} tav. = ${eur(p.tot)}`).join("\n") +
+      `\n\nPrevendite: ${sum(pre, ppl)} × ${PRICE.pre}€ = ${eur(sum(pre, price))}\nTavoli: ${sum(tav, ppl)} × ${PRICE.tav}€ = ${eur(sum(tav, price))}\nTOTALE: ${eur(sum(gs, price))}`;
+    try { await navigator.clipboard.writeText(txt); toast("Conto copiato"); } catch { toast("Copia non riuscita"); }
+  };
+  if (!S.contiNames) S.api.members(S.ws.id).then(ms => { S.contiNames = Object.fromEntries(ms.map(m => [m.user_id, m.display_name || "Senza nome"])); if (S.tab === "conti") render(); }).catch(() => {});
+}
