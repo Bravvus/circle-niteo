@@ -75,18 +75,28 @@ async function reload() {
 
 // ---------- guest pass (link in WhatsApp, no login) ----------
 function renderPass(code, evName) {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const name = h.get("n") || "", plus = parseInt(h.get("p")) || 0, d = h.get("d") || "", t = h.get("t") || "", venue = h.get("v") || "";
+  document.body.classList.add("passmode");
   $("#nav").classList.add("hidden");
   $("#sync").classList.add("hidden");
+  const when = [fmtDate(d), t].filter(Boolean).join(" · ");
   $("#view").innerHTML = `
-    <div style="text-align:center;padding-top:10px">
-      <div class="kick">${esc(evName) || "Sei in lista"}</div>
-      <h1>Il tuo ingresso</h1>
-      <p class="sub">Mostra questo QR alla porta.</p>
-      <div class="qrbox" id="qr"></div>
-      <div class="code">${esc(code)}</div>
-      <p class="muted">Se il QR non si legge, detta il codice allo staff.</p>
+    <div class="pass">
+      <div class="plogo" role="img" aria-label="The Circle"></div>
+      <div class="prule">La tua prevendita</div>
+      ${name ? `<div class="pname">${esc(name)}</div>` : ""}
+      ${plus ? `<div class="pplus">+ ${plus} ${plus === 1 ? "accompagnatore" : "accompagnatori"}</div>` : ""}
+      <div class="pcard"><div class="pinner">
+        <div class="pev">${esc(evName || "The Circle × Niteo")}</div>
+        ${when || venue ? `<div class="pmeta">${esc(when)}${when && venue ? "<br>" : ""}${esc(venue)}</div>` : `<div style="height:16px"></div>`}
+        <div class="pqr" id="qr"></div>
+        <div class="pcode">${esc(code)}</div>
+        <div class="phint">Mostra questo QR alla porta</div>
+      </div></div>
+      <div class="pfoot">Exclusive <b>·</b> Student <b>·</b> Events</div>
     </div>`;
-  try { new QRCode($("#qr"), { text: "CIRCLE:" + code, width: 240, height: 240, colorDark: "#07060b", colorLight: "#ffffff" }); } catch {}
+  try { new QRCode($("#qr"), { text: "CIRCLE:" + code, width: 210, height: 210, colorDark: "#0a0805", colorLight: "#f6ecd6", correctLevel: QRCode.CorrectLevel.M }); } catch {}
 }
 
 // ---------- login ----------
@@ -364,9 +374,13 @@ function waNumber(p) {
   if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2); else if (d.length <= 10) d = "39" + d;
   return d;
 }
-const passUrl = (g, e) => `${SITE}#qr=${g.code}&e=${encodeURIComponent(e?.name || "")}`;
+const passUrl = (g, e) => {
+  const q = new URLSearchParams({ qr: g.code, e: e?.name || "", n: g.name || "", d: e?.date || "", t: e?.time || "", v: e?.venue || "" });
+  if (+g.plus) q.set("p", g.plus);
+  return `${SITE}#${q.toString()}`;
+};
 function waText(g, e) {
-  return `Ciao ${g.name.split(" ")[0]}! Sei in lista per ${e.name} @ ${e.venue} — ${fmtDate(e.date)}${e.time ? " ore " + e.time : ""}.\n\nIl tuo ingresso (mostra il QR alla porta):\n${passUrl(g, e)}\n\nCodice: ${g.code}\nThe Circle × Niteo`;
+  return `Ciao ${g.name.split(" ")[0]}! Ecco la tua prevendita per ${e.name} @ ${e.venue} — ${fmtDate(e.date)}${e.time ? " ore " + e.time : ""}.\n\nApri il link e mostra il QR alla porta:\n${passUrl(g, e)}\n\nCodice: ${g.code}\nThe Circle × Niteo`;
 }
 
 function openGuest(gid) {
