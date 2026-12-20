@@ -1,4 +1,4 @@
-import { createApi, DEMO } from "./data.js";
+import { createApi, DEMO } from "./data.js"; import { renderConti } from "./conti.js?v=5";
 
 // ---------- utils ----------
 const $ = s => document.querySelector(s);
@@ -59,7 +59,7 @@ async function openWs(ws) {
   $("#wsName").textContent = ws.name.toUpperCase();
   S.tab = canManage() ? "events" : "door"; S.eventId = null;
   $("#nav").classList.remove("hidden");
-  $("#nav [data-tab=events]").classList.toggle("hidden", !canManage());
+  $("#nav [data-tab=events]").classList.toggle("hidden", !canManage()); $("#nav [data-tab=conti]").classList.toggle("hidden", role() !== "owner");
   await reload();
   let t; S.api.subscribe(ws.id, () => { clearTimeout(t); t = setTimeout(reload, 250); });
 }
@@ -212,7 +212,7 @@ function render() {
   if (S.tab !== "door") stopCam();
   const v = $("#view");
   if (S.tab === "door") return renderDoor(v);
-  if (S.tab === "team") return renderTeam(v);
+  if (S.tab === "team") return renderTeam(v); if (S.tab === "conti" && role() === "owner") return renderConti(v, { S, esc, initials, fmtDate, localISO, toast, render, guestsOf });
   if (S.eventId && S.events.find(e => e.id === S.eventId)) return renderEvent(v);
   S.eventId = null; renderEvents(v);
 }
@@ -678,13 +678,13 @@ async function renderTeam(v) {
         <div class="av">${esc(initials(m.display_name))}</div>
         <div class="who"><p>${esc(m.display_name || "Senza nome")}${m.user_id === S.uid ? ' <span class="muted">(tu)</span>' : ""}</p></div>
         ${isOwner && m.role !== "owner"
-          ? `<select aria-label="Ruolo"><option value="pr" ${m.role === "pr" ? "selected" : ""}>PR</option><option value="door" ${m.role === "door" ? "selected" : ""}>Porta</option></select>
+          ? `<select aria-label="Ruolo"><option value="pr" ${m.role === "pr" ? "selected" : ""}>PR</option><option value="door" ${m.role === "door" ? "selected" : ""}>Porta</option><option value="owner">Titolare</option></select>
              <button class="btn danger sm" data-rm>Togli</button>`
           : `<span class="pill sent">${esc(ROLE[m.role])}</span>`}
       </div>`).join("");
     box.querySelectorAll(".mem").forEach(el => {
       const u = el.dataset.u, sel = el.querySelector("select"), rm = el.querySelector("[data-rm]");
-      if (sel) sel.onchange = async () => { try { await S.api.setRole(S.ws.id, u, sel.value); toast("Ruolo aggiornato"); } catch (e) { toast(errMsg(e)); } };
+      if (sel) sel.onchange = async () => { if (sel.value === "owner" && !confirm("Renderlo titolare? Vedrà tutte le liste, i conti e i codici, e potrà gestire il team.")) { sel.value = sel.querySelector("[selected]")?.value || "pr"; return; } try { await S.api.setRole(S.ws.id, u, sel.value); toast("Ruolo aggiornato"); } catch (e) { toast(errMsg(e)); } };
       if (rm) twoTap(rm, "Sicuro?", async () => { try { await S.api.removeMember(S.ws.id, u); el.remove(); toast("Rimosso dal team"); } catch (e) { toast(errMsg(e)); } });
     });
   } catch (e) { const b = $("#mems"); if (b) b.textContent = errMsg(e); }
