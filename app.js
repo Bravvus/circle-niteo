@@ -218,7 +218,7 @@ function render() {
 }
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); scrollTo(0, 0); });
 
-const guestsOf = eid => S.guests.filter(g => g.event_id === eid); const prTag = g => role() === "owner" && S.prNames ? `<b style="display:block;color:var(--gold2);font-weight:600;margin-top:2px">Venduta da ${esc(S.prNames[g.added_by] || "?")}</b>` : "";
+const guestsOf = eid => S.guests.filter(g => g.event_id === eid); const prTag = g => role() === "owner" && S.prNames ? `<b style="display:block;color:var(--gold2);font-weight:600;margin-top:2px">Venduta da ${esc(S.prNames[g.added_by] || "?")}${g.price != null ? " · " + esc(+g.price) + "€ a persona" : ""}</b>` : "";
 
 function renderEvents(v) {
   const today = localISO(new Date());
@@ -466,10 +466,10 @@ function openGuest(gid) {
     <div class="row" style="margin-top:10px">
       <button class="btn ghost sm" id="copy">Copia messaggio</button>
       <button class="btn ghost sm" id="toggle">${g.entered ? "Segna non entrato" : "Segna entrato"}</button>
-      <button class="btn danger sm" id="rm">Rimuovi</button>
+      <button class="btn danger sm" id="rm">Rimuovi</button></div>${role() === "owner" ? `<div class="field" style="margin-top:16px"><label for="pp">Prezzo a persona · solo titolari</label><div class="row"><input id="pp" type="number" inputmode="decimal" min="0" step="0.5" placeholder="${g.tavolo ? 35 : 20}€ standard" value="${g.price ?? ""}"><button class="btn primary sm" id="psave">Salva</button></div></div>` : ""}<div>
     </div>
   `, s => {
-    try { new QRCode(s.querySelector("#qr"), { text: "CIRCLE:" + g.code, width: 200, height: 200, colorDark: "#07060b", colorLight: "#ffffff" }); } catch { s.querySelector("#qr").textContent = "QR non disponibile"; }
+    const pb = s.querySelector("#psave"); if (pb) pb.onclick = async () => { const raw = s.querySelector("#pp").value.trim().replace(",", "."); const price = raw === "" ? null : +raw; if (price != null && !(price >= 0)) return toast("Prezzo non valido"); try { await S.api.updateGuest(g.id, { price }); g.price = price; toast(price == null ? "Torna al prezzo standard" : "Prezzo salvato: " + price + "€"); closeSheet(); render(); } catch (err) { toast(errMsg(err)); } }; try { new QRCode(s.querySelector("#qr"), { text: "CIRCLE:" + g.code, width: 200, height: 200, colorDark: "#07060b", colorLight: "#ffffff" }); } catch { s.querySelector("#qr").textContent = "QR non disponibile"; }
     const wa = s.querySelector("#wa"); if (wa) wa.onclick = () => { markSent(); setTimeout(closeSheet, 300); };
     s.querySelector("#copy").onclick = async () => {
       try { await navigator.clipboard.writeText(waText(g, e)); markSent(); toast("Messaggio copiato"); } catch { toast("Copia non riuscita"); }
