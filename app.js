@@ -1,4 +1,4 @@
-import { createApi, DEMO } from "./data.js?v=7"; import { renderConti } from "./conti.js?v=8";
+import { createApi, DEMO } from "./data.js?v=7"; import { renderConti } from "./conti.js?v=9";
 
 // ---------- utils ----------
 const $ = s => document.querySelector(s);
