@@ -78,7 +78,7 @@ async function supabaseApi() {
     async deleteGuest(id) { ok(await sb.from("guests").delete().eq("id", id)); },
 
     async checkIn(ws, c, ev) { return (ok(await sb.rpc("check_in", { ws, guest_code: c, ev: ev || null })) || [])[0]; },
-    async doorStats(ws, ev) { return (ok(await sb.rpc("door_stats", { ws, ev: ev || null })) || [])[0]; },
+    async doorStats(ws, ev) { return (ok(await sb.rpc("door_stats", { ws, ev: ev || null })) || [])[0]; }, async seats(ev) { return (ok(await sb.rpc("event_seats", { ev })) || [])[0]; },
 
     subscribe(ws, onChange) {
       if (channel) sb.removeChannel(channel);
@@ -146,7 +146,7 @@ function demoApi() {
       const ins = gs.filter(g => g.entered);
       return { total: gs.length, entered: ins.length, people: gs.reduce((n, g) => n + 1 + (+g.plus || 0), 0), people_in: ins.reduce((n, g) => n + 1 + (+g.plus || 0), 0) };
     },
-    subscribe() {}
+    async seats(ev) { const e = db.events.find(x => x.id === ev); return { used: db.guests.filter(g => g.event_id === ev).reduce((n, g) => n + 1 + (+g.plus || 0), 0), cap: e?.capacity ?? null }; }, subscribe() {}
   };
 }
 
