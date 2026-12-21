@@ -9,7 +9,7 @@ st.textContent = `.crow{display:flex;justify-content:space-between;align-items:c
 .cpr summary::-webkit-details-marker{display:none}
 .cpr .who{flex:1;min-width:0}.cpr .who p{margin:0}
 .camt{color:var(--gold2);font-size:18px}
-.clist{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}`;
+.clist{margin-top:10px;border-top:1px solid var(--line);padding-top:6px} .pay{display:inline-flex;align-items:center;gap:7px;margin-top:6px;padding:4px 10px 4px 4px;border-radius:99px;border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted);cursor:pointer} .pay i{width:26px;height:15px;border-radius:99px;background:#3a3530;position:relative;transition:.2s} .pay i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#bbb;transition:.2s} .pay.on{color:var(--ok);border-color:var(--ok)} .pay.on i{background:var(--ok)} .pay.on i::after{left:13px;background:#fff}`;
 document.head.appendChild(st);
 
 // ---------- conti (solo titolari) ----------
@@ -30,7 +30,7 @@ export function renderConti(v, { S, esc, initials, fmtDate, localISO, toast, ren
   const sum = (list, f) => list.reduce((n, g) => n + f(g), 0);
   const pre = gs.filter(g => !g.tavolo), tav = gs.filter(g => g.tavolo);
   const prs = Object.keys(by).map(u => ({ u, name: names[u] || "PR", list: by[u], tot: sum(by[u], price) })).sort((a, b) => b.tot - a.tot);
-  const line = g => `<div class="crow"><span>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}${g.tavolo ? ` <span class="ttag">Tavolo ${esc(g.tavolo)}</span>` : ""}${g.entered ? ' <span class="muted">✓</span>' : ""}</span><b>${eur(price(g))}</b></div>`;
+  const line = g => `<div class="crow"><span>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}${g.tavolo ? ` <span class="ttag">Tavolo ${esc(g.tavolo)}</span>` : ""}${g.entered ? ' <span class="muted">✓</span>' : ""}${g.paid ? ' <span style="color:var(--ok);font-size:12px">pagato</span>' : ' <span class="muted" style="font-size:12px">da pagare</span>'}</span><b>${eur(price(g))}</b></div>`;
   v.innerHTML = `
     <h1>Conti</h1>
     <p class="sub">Li vedete solo voi titolari. Prevendita ${PRICE.pre}€ a persona, tavolo ${PRICE.tav}€ a persona, se non avete messo un prezzo diverso.</p>
@@ -38,7 +38,7 @@ export function renderConti(v, { S, esc, initials, fmtDate, localISO, toast, ren
     <div class="card ctot">
       <div class="crow"><span>Prevendite · ${sum(pre, ppl)} persone</span><b>${eur(sum(pre, price))}</b></div>
       <div class="crow"><span>Tavoli · ${sum(tav, ppl)} persone</span><b>${eur(sum(tav, price))}</b></div>
-      <div class="crow big"><span>TOTALE</span><b>${eur(sum(gs, price))}</b></div>
+      <div class="crow big"><span>TOTALE</span><b>${eur(sum(gs, price))}</b></div><div class="crow"><span style="color:var(--ok)">Già pagato</span><b style="color:var(--ok)">${eur(sum(gs.filter(g => g.paid), price))}</b></div><div class="crow"><span>Da incassare</span><b>${eur(sum(gs.filter(g => !g.paid), price))}</b></div>
       <div class="crow"><span class="muted">Di cui già entrati · ${sum(gs.filter(g => g.entered), ppl)} persone</span><span class="muted">${eur(sum(gs.filter(g => g.entered), price))}</span></div>
     </div>
     <h2 style="margin:22px 0 10px">Per ogni PR</h2>
