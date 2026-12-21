@@ -1,4 +1,4 @@
-import { createApi, DEMO } from "./data.js"; import { renderConti } from "./conti.js?v=6";
+import { createApi, DEMO } from "./data.js?v=7"; import { renderConti } from "./conti.js?v=7";
 
 // ---------- utils ----------
 const $ = s => document.querySelector(s);
@@ -268,7 +268,7 @@ function renderEvent(v) {
       <div class="kpi"><b>${sent}</b><span>QR mandati</span></div>
       <div class="kpi"><b style="color:var(--ok)">${inn}</b><span>entrati</span></div>
     </div>
-    <div class="row addrow">
+    <div class="seats" id="seats"></div><div class="row addrow">
       <button class="btn add" id="addG">＋ Persona</button>
       <button class="btn add" id="addT">＋ Tavolo</button>
     </div>
@@ -301,7 +301,7 @@ function renderEvent(v) {
   v.querySelectorAll(".seg button").forEach(b => b.onclick = () => { S.view = b.dataset.v; render(); });
   v.querySelectorAll(".g").forEach(el => el.onclick = () => openGuest(el.dataset.id)); v.querySelectorAll("[data-pay]").forEach(el => el.onclick = async ev => { ev.stopPropagation(); const g = S.guests.find(x => x.id === el.dataset.pay); if (!g) return; const paid = !g.paid; g.paid = paid; render(); try { await S.api.updateGuest(g.id, { paid }); toast(paid ? g.name + ": pagato" : g.name + ": da pagare"); } catch (err) { g.paid = !paid; render(); toast(errMsg(err)); } });
   $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(listText(e, gs)); toast("Lista copiata"); } catch { toast("Copia non riuscita"); } };
-  const ee = $("#editEv"); if (ee) ee.onclick = () => openEventSheet(e);
+  const ee = $("#editEv"); if (ee) ee.onclick = () => openEventSheet(e); S.api.seats(e.id).then(s => { const el = $("#seats"); if (!el || !s || s.cap == null) return; const left = Math.max(0, s.cap - s.used); el.innerHTML = left ? `🎟️ <b>${s.used}/${s.cap}</b> prevendite · ne restano <b>${left}</b>` : `<b>SOLD OUT</b> · ${s.used}/${s.cap} prevendite`; el.classList.toggle("out", !left); }).catch(() => {});
 }
 
 function tablesHtml(gs, f) {
