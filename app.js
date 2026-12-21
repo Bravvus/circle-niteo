@@ -1,4 +1,4 @@
-import { createApi, DEMO } from "./data.js?v=7"; import { renderConti } from "./conti.js?v=7";
+import { createApi, DEMO } from "./data.js?v=7"; import { renderConti } from "./conti.js?v=8";
 
 // ---------- utils ----------
 const $ = s => document.querySelector(s);
@@ -82,12 +82,12 @@ function renderPass(code, evName) {
   $("#sync").classList.add("hidden");
   const when = [fmtDate(d), t].filter(Boolean).join(" · ");
   $("#view").innerHTML = `
-    <div class="pass">
+    <div class="pass${tb ? " vip" : ""}">
       <div class="plogo" role="img" aria-label="The Circle"></div>
-      <div class="prule">La tua prevendita</div>
+      <div class="prule">${tb ? "Table pass · VIP" : "La tua prevendita"}</div>
       ${name ? `<div class="pname">${esc(name)}</div>` : ""}
       ${plus ? `<div class="pplus">+ ${plus} ${plus === 1 ? "accompagnatore" : "accompagnatori"}</div>` : ""}
-      ${tb ? `<div class="ptav">Tavolo ${esc(tb)}</div>` : ""}
+      ${tb ? `<div class="ptav"><small>Tavolo riservato</small><span>${esc(tb)}</span></div>` : ""}
       <div class="pcard"><div class="pinner">
         <div class="pev">${esc(evName || "The Circle × Niteo")}</div>
         ${when || venue ? `<div class="pmeta">${esc(when)}${when && venue ? "<br>" : ""}${esc(venue)}</div>` : `<div style="height:16px"></div>`}
@@ -95,7 +95,7 @@ function renderPass(code, evName) {
         <div class="pcode">${esc(code)}</div>
         <div class="phint">Mostra questo QR alla porta</div>
       </div></div>
-      <div class="pfoot">Exclusive <b>·</b> Student <b>·</b> Events</div>
+      <div class="pfoot">${tb ? "Tavolo riservato <b>·</b> Ingresso prioritario" : "Exclusive <b>·</b> Student <b>·</b> Events"}</div>
     </div>`;
   try { new QRCode($("#qr"), { text: "CIRCLE:" + code, width: 210, height: 210, colorDark: "#0a0805", colorLight: "#f6ecd6", correctLevel: QRCode.CorrectLevel.M }); } catch {}
 }
