@@ -218,7 +218,7 @@ function render() {
 }
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); scrollTo(0, 0); });
 
-const guestsOf = eid => S.guests.filter(g => g.event_id === eid); const prTag = g => role() === "owner" && S.prNames ? `<b style="display:block;color:var(--gold2);font-weight:600;margin-top:2px">Venduta da ${esc(S.prNames[g.added_by] || "?")}${g.price != null ? " · " + esc(+g.price) + "€ a persona" : ""}</b>` : "";
+const guestsOf = eid => S.guests.filter(g => g.event_id === eid); const payTag = g => role() === "owner" ? `<span class="pay${g.paid ? " on" : ""}" data-pay="${esc(g.id)}" role="switch" aria-checked="${!!g.paid}"><i></i>${g.paid ? "Pagato" : "Da pagare"}</span>` : ""; const prTag = g => role() === "owner" && S.prNames ? `<b style="display:block;color:var(--gold2);font-weight:600;margin-top:2px">Venduta da ${esc(S.prNames[g.added_by] || "?")}${g.price != null ? " · " + esc(+g.price) + "€ a persona" : ""}</b>` : "";
 
 function renderEvents(v) {
   const today = localISO(new Date());
@@ -283,7 +283,7 @@ function renderEvent(v) {
       ${shown.length ? shown.map(g => `
         <button class="g" data-id="${esc(g.id)}">
           <div class="av">${esc(initials(g.name))}</div>
-          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.tavolo ? `<span class="ttag">Tavolo ${esc(g.tavolo)}</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}${prTag(g)}</p></div>
+          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.tavolo ? `<span class="ttag">Tavolo ${esc(g.tavolo)}</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}${prTag(g)}</p>${payTag(g)}</div>
           ${g.entered ? `<span class="pill in">✓ Entrato</span>` : g.sent ? `<span class="pill sent">Mandato</span>` : `<span class="pill todo">Da mandare</span>`}
         </button>`).join("") : `<div class="empty">${gs.length ? "Nessun risultato." : "Lista vuota. Aggiungi il primo nome."}</div>`}
     </div>`}
@@ -299,7 +299,7 @@ function renderEvent(v) {
   const q = $("#q");
   q.oninput = () => { S.filter = q.value; const pos = q.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
   v.querySelectorAll(".seg button").forEach(b => b.onclick = () => { S.view = b.dataset.v; render(); });
-  v.querySelectorAll(".g").forEach(el => el.onclick = () => openGuest(el.dataset.id));
+  v.querySelectorAll(".g").forEach(el => el.onclick = () => openGuest(el.dataset.id)); v.querySelectorAll("[data-pay]").forEach(el => el.onclick = async ev => { ev.stopPropagation(); const g = S.guests.find(x => x.id === el.dataset.pay); if (!g) return; const paid = !g.paid; g.paid = paid; render(); try { await S.api.updateGuest(g.id, { paid }); toast(paid ? g.name + ": pagato" : g.name + ": da pagare"); } catch (err) { g.paid = !paid; render(); toast(errMsg(err)); } });
   $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(listText(e, gs)); toast("Lista copiata"); } catch { toast("Copia non riuscita"); } };
   const ee = $("#editEv"); if (ee) ee.onclick = () => openEventSheet(e);
 }
@@ -324,7 +324,7 @@ function tablesHtml(gs, f) {
       ${open ? `<div class="guests tsub">${list.map(g => `
         <button class="g" data-id="${esc(g.id)}">
           <div class="av">${esc(initials(g.name))}</div>
-          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.name === t ? `<span class="ttag">capotavola</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}${prTag(g)}</p></div>
+          <div class="who"><p>${esc(g.name)}${g.plus ? ` <span class="muted">+${esc(g.plus)}</span>` : ""}</p><p class="ph">${g.name === t ? `<span class="ttag">capotavola</span> ` : ""}${esc(maskPhone(g.phone))} · ${esc(g.code)}${prTag(g)}</p>${payTag(g)}</div>
           ${g.entered ? `<span class="pill in">✓ Entrato</span>` : g.sent ? `<span class="pill sent">Mandato</span>` : `<span class="pill todo">Da mandare</span>`}
         </button>`).join("")}
         <button class="btn ghost sm full" data-addto="${esc(t)}">＋ Aggiungi al tavolo</button>
@@ -508,7 +508,7 @@ function renderDoor(v) {
         <input id="shot" type="file" accept="image/*" capture="environment" class="hidden">
       </div></div></div>
     <form class="row" id="fm" style="margin-top:12px">
-      <input class="input bigcode" id="manual" placeholder="CODICE" style="text-transform:uppercase;flex:2 1 160px" maxlength="8" autocomplete="off" aria-label="Codice ospite">
+      <input class="input bigcode" id="manual" placeholder="CODICE" style="text-transform:uppercase;flex:2 1 160px" maxlength="12" autocomplete="off" aria-label="Codice ospite">
       <button class="btn ghost" style="flex:1 1 100px">Verifica</button>
     </form>
     <div class="result" id="res" aria-live="assertive"></div>
@@ -560,8 +560,8 @@ function scanLoop() {
   raf = requestAnimationFrame(scanLoop);
 }
 function parseCode(data) {
-  const m = String(data).match(/(?:CIRCLE:|#qr=)([A-Z0-9]{4,8})/i);
-  return (m ? m[1] : String(data)).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+  const m = String(data).match(/(?:CIRCLE:|VARCO1:|#qr=)([A-Z0-9]{4,12})/i);
+  return (m ? m[1] : String(data)).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
 }
 function decodeFile(f) {
   const url = URL.createObjectURL(f), im = new Image();
